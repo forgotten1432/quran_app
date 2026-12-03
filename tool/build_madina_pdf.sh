@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Medine mushafı PDF'ini (assets/madina.pdf) üretir.
-# Kaynak: QuranHub/quran-pages-images, kfgqpc/hafs-wasat (Unlicense), sabit commit.
-# JPEG sayfalar yeniden sıkıştırılmadan PDF'e gömülür (144 dpi → 807 px = 403 pt).
+# Medine mushafı PDF'ini (assets/madina_hd.pdf) üretir.
+# Kaynak: batoulapps/quran-svg (MIT) — Kral Fahd Matbaası'nın resmi Illustrator
+# dosyalarından dönüştürülmüş vektörel SVG sayfalar, sabit commit.
 set -euo pipefail
 
-REPO=https://github.com/QuranHub/quran-pages-images
-REV=9661ebcedfbac858f1e3b33e9b66be235b200014
-DIR=kfgqpc/hafs-wasat
-OUT="${1:-assets/madina.pdf}"
+REPO=https://github.com/batoulapps/quran-svg
+REV=78d97544bfdc57e9f04bc97ace3f857ed972d772
+OUT="${1:-assets/madina_hd.pdf}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 
 if [ -s "$OUT" ]; then
   echo "$OUT zaten var, atlanıyor."
@@ -19,19 +19,11 @@ trap 'rm -rf "$work"' EXIT
 
 git -C "$work" init -q
 git -C "$work" remote add origin "$REPO"
-git -C "$work" sparse-checkout set "$DIR"
+git -C "$work" sparse-checkout set svg
 git -C "$work" fetch -q --depth 1 --filter=blob:none origin "$REV"
-git -C "$work" checkout -q FETCH_HEAD
+git -C "$work" -c gc.auto=0 checkout -q FETCH_HEAD
 
-python3 -m pip install -q img2pdf
+python3 -m pip install -q cairosvg pypdf
 mkdir -p "$(dirname "$OUT")"
-python3 - "$work/$DIR" "$OUT" <<'PY'
-import sys, img2pdf
-src, out = sys.argv[1], sys.argv[2]
-files = [f'{src}/{n}.jpg' for n in range(1, 605)]
-layout = img2pdf.get_fixed_dpi_layout_fun((144, 144))
-with open(out, 'wb') as f:
-    f.write(img2pdf.convert(files, layout_fun=layout,
-                            title='Madina Mushaf (KFGQPC, Hafs)', producer='quran_app'))
-PY
+python3 "$HERE/build_madina_pdf.py" "$work/svg" "$OUT"
 echo "$OUT oluşturuldu ($(stat -c %s "$OUT") bayt)."

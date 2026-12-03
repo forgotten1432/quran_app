@@ -56,7 +56,7 @@ final MushafEdition madinaMushaf = MushafEdition(
   id: 'madina',
   name: "مەدىنە مۇسھەپى",
   description: "پادىشاھ فەھد مەتبەئەسى · ھەفس · 604 بەت",
-  assetPath: 'assets/madina.pdf',
+  assetPath: 'assets/madina_hd.pdf',
   pageOffset: 0,
   surahs: madinaSurahs,
   juzs: madinaJuzs,

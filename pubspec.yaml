@@ -76,7 +76,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/quran.pdf
-    - assets/madina.pdf
+    - assets/madina_hd.pdf
     - assets/app_icon.png
 
   # To add assets to your application, add an assets section, like this:

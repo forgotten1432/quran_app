@@ -5,6 +5,8 @@
 const APP_CACHE = 'quran-app-v1';
 const PDF_CACHE = 'quran-pdf-v1';
 const KEEP = [APP_CACHE, PDF_CACHE];
+// Artık kullanılmayan PDF'ler (yer kaplamasın diye önbellekten silinir).
+const OBSOLETE_PDFS = ['/madina.pdf'];
 // Flutter'ın Arapça vb. yedek fontları buradan gelir.
 const FONT_ORIGIN = 'https://fonts.gstatic.com';
 
@@ -52,6 +54,11 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
       if (!KEEP.includes(key)) await caches.delete(key);
+    }
+    const pdfCache = await caches.open(PDF_CACHE);
+    for (const req of await pdfCache.keys()) {
+      const path = new URL(req.url).pathname;
+      if (OBSOLETE_PDFS.some((p) => path.endsWith(p))) await pdfCache.delete(req);
     }
     await self.clients.claim();
   })());
