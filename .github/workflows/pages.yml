@@ -34,12 +34,12 @@ jobs:
       - name: Pull LFS files
         run: git lfs pull
 
-      # madina_hd.pdf (~170 MB) depoda tutulmaz; açık kaynak vektörel sayfalardan üretilir.
+      # madina_v2.pdf (~170 MB) depoda tutulmaz; açık kaynak vektörel sayfalardan üretilir.
       - name: Restore Madina PDF cache
         id: madina-cache
         uses: actions/cache@v4
         with:
-          path: assets/madina_hd.pdf
+          path: assets/madina_v2.pdf
           key: madina-pdf-${{ hashFiles('tool/build_madina_pdf.*') }}
 
       - name: Build Madina PDF

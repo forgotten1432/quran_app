@@ -28,7 +28,7 @@ Flutter ile yazılmış, PDF tabanlı Kur'an-ı Kerim mushaf okuyucusu (Uygurca 
 
 ## Geliştirme
 
-`assets/quran.pdf` (~200 MB) Git LFS ile saklanır. `assets/madina_hd.pdf` (~170 MB) depoda
+`assets/quran.pdf` (~200 MB) Git LFS ile saklanır. `assets/madina_v2.pdf` (~170 MB) depoda
 tutulmaz; `tool/build_madina_pdf.sh`, [batoulapps/quran-svg](https://github.com/batoulapps/quran-svg)
 (MIT; Kral Fahd Matbaası'nın resmi dosyalarından dönüştürülmüş SVG sayfalar) vektörel sayfalarını
 tek bir PDF'te birleştirir, böylece sayfalar her ekranda keskin görünür
