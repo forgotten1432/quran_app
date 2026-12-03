@@ -47,3 +47,4 @@ app.*.map.json
 # Medine mushafı PDF: tool/build_madina_pdf.sh ile üretilir (depoda tutulmaz)
 /assets/madina.pdf
 /assets/madina_hd.pdf
+/assets/madina_v2.pdf

@@ -6,7 +6,7 @@ const APP_CACHE = 'quran-app-v1';
 const PDF_CACHE = 'quran-pdf-v1';
 const KEEP = [APP_CACHE, PDF_CACHE];
 // Artık kullanılmayan PDF'ler (yer kaplamasın diye önbellekten silinir).
-const OBSOLETE_PDFS = ['/madina.pdf'];
+const OBSOLETE_PDFS = ['/madina.pdf', '/madina_hd.pdf'];
 // Flutter'ın Arapça vb. yedek fontları buradan gelir.
 const FONT_ORIGIN = 'https://fonts.gstatic.com';
 
