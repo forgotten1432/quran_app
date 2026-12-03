@@ -12,11 +12,21 @@ class AppSettings extends ChangeNotifier {
   static const _kKeepScreenOn = 'keep_screen_on';
   static const _kReminderOn = 'reminder_enabled';
   static const _kReminderMinutes = 'reminder_minutes';
+  static const _kMushaf = 'mushaf_id';
 
   final SharedPreferences _prefs;
 
   static Future<AppSettings> load() async =>
       AppSettings._(await SharedPreferences.getInstance());
+
+  /// Seçili mushaf baskısının kimliği (bkz. `mushafEditions`).
+  String get mushafId => _prefs.getString(_kMushaf) ?? 'classic';
+
+  set mushafId(String id) {
+    if (id == mushafId) return;
+    _prefs.setString(_kMushaf, id);
+    notifyListeners();
+  }
 
   ReadingMode get readingMode {
     final i = _prefs.getInt(_kMode) ?? 0;

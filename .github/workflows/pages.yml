@@ -34,6 +34,18 @@ jobs:
       - name: Pull LFS files
         run: git lfs pull
 
+      # madina.pdf (~190 MB) depoda tutulmaz; açık kaynak sayfa görsellerinden üretilir.
+      - name: Restore Madina PDF cache
+        id: madina-cache
+        uses: actions/cache@v4
+        with:
+          path: assets/madina.pdf
+          key: madina-pdf-${{ hashFiles('tool/build_madina_pdf.sh') }}
+
+      - name: Build Madina PDF
+        if: steps.madina-cache.outputs.cache-hit != 'true'
+        run: tool/build_madina_pdf.sh
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:

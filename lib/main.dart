@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'data/mushafs.dart';
 import 'data/quran_index.dart';
 import 'services/khatm.dart';
 import 'services/reminder.dart';
@@ -24,10 +25,9 @@ Future<void> main() async {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
   final settings = await AppSettings.load();
-  final khatm = await KhatmTracker.load();
   runApp(MyApp(
     settings: settings,
-    home: QuranReader(settings: settings, khatm: khatm),
+    home: ReaderHost(settings: settings),
   ));
   // Bildirim altyapısını arka planda hazırla; hatırlatma açıksa yeniden kur
   // (saat dilimi veya uygulama güncellemesi sonrası).
@@ -224,22 +224,37 @@ class _SplashViewState extends State<SplashView>
 // ═══════════════════════════════════════════════════════
 // QURAN READER - Ana Ekran
 // ═══════════════════════════════════════════════════════
-class QuranReader extends StatefulWidget {
-  const QuranReader({super.key, required this.settings, required this.khatm});
+/// Seçili mushafa göre okuyucuyu kurar; mushaf değişince okuyucu
+/// (belge, son sayfa, yer imleri, hatim) baştan yüklenir.
+class ReaderHost extends StatelessWidget {
+  const ReaderHost({super.key, required this.settings});
 
   final AppSettings settings;
-  final KhatmTracker khatm;
 
-  /// Mushafın 1. sayfasından önceki PDF sayfası sayısı (kapak vb.).
-  static const int pageOffset = 5;
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final edition = mushafById(settings.mushafId);
+        return QuranReader(
+          key: ValueKey(edition.id),
+          settings: settings,
+          edition: edition,
+        );
+      },
+    );
+  }
+}
 
-  /// Sayfanın dikeyde hafifçe uzatılma oranı (görsel ayar).
-  static const double stretchFactor = 1.035;
+class QuranReader extends StatefulWidget {
+  const QuranReader({super.key, required this.settings, required this.edition});
+
+  final AppSettings settings;
+  final MushafEdition edition;
 
   /// PDF henüz yüklenmemişken varsayılan sayfa sayısı.
   static const int defaultPageCount = 604;
-
-  static const String _assetPath = 'assets/quran.pdf';
 
   @override
   State<QuranReader> createState() => _QuranReaderState();
@@ -248,7 +263,13 @@ class QuranReader extends StatefulWidget {
 class _QuranReaderState extends State<QuranReader> {
   Palette get pal => Palette.of(context);
   AppSettings get _settings => widget.settings;
-  KhatmTracker get _khatm => widget.khatm;
+  MushafEdition get _edition => widget.edition;
+  List<QuranSection> get surahs => _edition.surahs;
+  List<QuranSection> get juzs => _edition.juzs;
+
+  /// Hatim takibi; belge yüklenirken bu mushafa özel kayıtlardan yüklenir.
+  KhatmTracker? _khatmOrNull;
+  KhatmTracker get _khatm => _khatmOrNull!;
 
   PageController? _pageController;
   Orientation? _controllerOrientation;
@@ -283,8 +304,8 @@ class _QuranReaderState extends State<QuranReader> {
   Timer? _resumeHideTimer;
 
   /// Görüntülenebilir mushaf sayfası sayısı (PDF sayfaları - ofset).
-  int get _pageCount => _totalPdfPages > QuranReader.pageOffset
-      ? _totalPdfPages - QuranReader.pageOffset
+  int get _pageCount => _totalPdfPages > _edition.pageOffset
+      ? _totalPdfPages - _edition.pageOffset
       : QuranReader.defaultPageCount;
 
   @override
@@ -292,7 +313,6 @@ class _QuranReaderState extends State<QuranReader> {
     super.initState();
     _transformationController.addListener(_onTransformChanged);
     _settings.addListener(_onSettingsChanged);
-    _khatm.addListener(_onKhatmChanged);
     _applyWakelock();
     _init();
   }
@@ -328,7 +348,7 @@ class _QuranReaderState extends State<QuranReader> {
     _readMarkTimer?.cancel();
     if (_document == null) return;
     _readMarkTimer = Timer(readMarkDelay, () {
-      if (mounted) _khatm.markRead(_visiblePages);
+      if (mounted) _khatmOrNull?.markRead(_visiblePages);
     });
   }
 
@@ -350,7 +370,7 @@ class _QuranReaderState extends State<QuranReader> {
     _readMarkTimer?.cancel();
     _resumeHideTimer?.cancel();
     _settings.removeListener(_onSettingsChanged);
-    _khatm.removeListener(_onKhatmChanged);
+    _khatmOrNull?.removeListener(_onKhatmChanged);
     WakelockPlus.disable().catchError((Object _) {});
     _pageController?.dispose();
     _transformationController
@@ -396,7 +416,7 @@ class _QuranReaderState extends State<QuranReader> {
   Future<PdfDocument> _openDocument() {
     if (kIsWeb) {
       // Web'de dosya ağdan indirilir; ilerleme gösterebilmek için URI ile aç.
-      final uri = Uri.base.resolve('assets/${QuranReader._assetPath}');
+      final uri = Uri.base.resolve('assets/${_edition.assetPath}');
       return PdfDocument.openUri(
         uri,
         progressCallback: (downloaded, [total]) {
@@ -409,19 +429,24 @@ class _QuranReaderState extends State<QuranReader> {
         },
       );
     }
-    return PdfDocument.openAsset(QuranReader._assetPath);
+    return PdfDocument.openAsset(_edition.assetPath);
   }
 
   Future<void> _init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final bookmarks = (prefs.getStringList('bookmarks') ?? [])
+      final bookmarks = (prefs.getStringList(_edition.key('bookmarks')) ?? [])
           .map(int.tryParse)
           .whereType<int>()
           .toSet()
           .toList()
         ..sort();
-      final savedPage = prefs.getInt('last_page') ?? 1;
+      final savedPage = prefs.getInt(_edition.key('last_page')) ?? 1;
+      if (_khatmOrNull == null) {
+        final khatm = await KhatmTracker.load(_edition.storageSuffix);
+        if (!mounted) return;
+        _khatmOrNull = khatm..addListener(_onKhatmChanged);
+      }
 
       final document = await _openDocument();
       if (!mounted) {
@@ -431,9 +456,12 @@ class _QuranReaderState extends State<QuranReader> {
 
       double aspectRatio = _pageAspectRatio;
       if (document.pages.isNotEmpty) {
-        final firstPage = document.pages.first;
-        if (firstPage.width > 0) {
-          aspectRatio = firstPage.height / firstPage.width;
+        // Kapak/süslemeli ilk sayfalar farklı boyutta olabilir; içerden bir
+        // sayfanın oranını kullan.
+        final sample = document.pages[
+            (_edition.pageOffset + 2).clamp(0, document.pages.length - 1)];
+        if (sample.width > 0) {
+          aspectRatio = sample.height / sample.width;
         }
       }
 
@@ -506,8 +534,8 @@ class _QuranReaderState extends State<QuranReader> {
 
   Future<void> _saveBookmarks() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-        'bookmarks', _bookmarks.map((p) => p.toString()).toList());
+    await prefs.setStringList(_edition.key('bookmarks'),
+        _bookmarks.map((p) => p.toString()).toList());
   }
 
   Future<void> _toggleBookmark() async {
@@ -530,7 +558,7 @@ class _QuranReaderState extends State<QuranReader> {
 
   Future<void> _saveLastPage(int mushafPage) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('last_page', mushafPage);
+    await prefs.setInt(_edition.key('last_page'), mushafPage);
   }
 
   // ───── Sayfa <-> PageView indeksi dönüşümleri ─────
@@ -1095,17 +1123,17 @@ class _QuranReaderState extends State<QuranReader> {
   }
 
   /// Mushaf sayfası -> PDF sayfa numarası (1 tabanlı).
-  int _pdfPageFor(int mushafPage) => mushafPage + QuranReader.pageOffset;
+  int _pdfPageFor(int mushafPage) => mushafPage + _edition.pageOffset;
 
   Widget _buildSinglePage(int index) {
     final mushafPage = _pageForIndex(index, false);
     if (mushafPage > _pageCount) return const SizedBox.shrink();
     return Transform(
       alignment: Alignment.center,
-      transform: Matrix4.diagonal3Values(1.0, QuranReader.stretchFactor, 1.0),
+      transform: Matrix4.diagonal3Values(1.0, _edition.stretchFactor, 1.0),
       child: ClipRect(
         child: Transform.scale(
-          scale: 1.15,
+          scale: _edition.portraitScale,
           child: Center(
             child: _filtered(PdfPageView(
               document: _document!,
@@ -1128,7 +1156,7 @@ class _QuranReaderState extends State<QuranReader> {
     // Sayfalar hem genişliğe hem yüksekliğe sığmalı (geniş masaüstü ekranlar).
     final onePageWidth = [
       (screenSize.width - horizontalPadding) / 2,
-      screenSize.height / (_pageAspectRatio * QuranReader.stretchFactor),
+      screenSize.height / (_pageAspectRatio * _edition.stretchFactor),
     ].reduce((a, b) => a < b ? a : b);
     final spreadWidth = onePageWidth * 2;
     final spreadHeight = onePageWidth * _pageAspectRatio;
@@ -1145,7 +1173,7 @@ class _QuranReaderState extends State<QuranReader> {
     return Center(
       child: Transform(
         alignment: Alignment.center,
-        transform: Matrix4.diagonal3Values(1.0, QuranReader.stretchFactor, 1.0),
+        transform: Matrix4.diagonal3Values(1.0, _edition.stretchFactor, 1.0),
         child: Container(
           width: spreadWidth,
           height: spreadHeight,

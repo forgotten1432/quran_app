@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Medine mushafı PDF: tool/build_madina_pdf.sh ile üretilir (depoda tutulmaz)
+/assets/madina.pdf
