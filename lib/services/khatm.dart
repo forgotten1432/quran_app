@@ -3,31 +3,37 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Hatim takibi: mevcut hatimde okunan sayfalar ve tamamlanan hatimler.
 class KhatmTracker extends ChangeNotifier {
-  KhatmTracker._(this._prefs, this._read, this._completed, this._startedAt);
+  KhatmTracker._(
+      this._prefs, this._suffix, this._read, this._completed, this._startedAt);
 
-  static const _kRead = 'khatm_read_pages';
-  static const _kCompleted = 'khatm_completed';
-  static const _kStarted = 'khatm_started';
+  final String _suffix;
+  String get _kRead => 'khatm_read_pages$_suffix';
+  String get _kCompleted => 'khatm_completed$_suffix';
+  String get _kStarted => 'khatm_started$_suffix';
 
   final SharedPreferences _prefs;
   final Set<int> _read;
   final List<DateTime> _completed;
   DateTime _startedAt;
 
-  static Future<KhatmTracker> load() async {
+  /// [suffix]: mushafa özel kayıt anahtarı son eki (her mushafın ayrı hatmi).
+  static Future<KhatmTracker> load([String suffix = '']) async {
     final prefs = await SharedPreferences.getInstance();
-    final read = (prefs.getStringList(_kRead) ?? [])
+    final readKey = 'khatm_read_pages$suffix';
+    final completedKey = 'khatm_completed$suffix';
+    final startedKey = 'khatm_started$suffix';
+    final read = (prefs.getStringList(readKey) ?? [])
         .map(int.tryParse)
         .whereType<int>()
         .toSet();
-    final completed = (prefs.getStringList(_kCompleted) ?? [])
+    final completed = (prefs.getStringList(completedKey) ?? [])
         .map(DateTime.tryParse)
         .whereType<DateTime>()
         .toList();
     final started =
-        DateTime.tryParse(prefs.getString(_kStarted) ?? '') ?? DateTime.now();
-    final tracker = KhatmTracker._(prefs, read, completed, started);
-    if (prefs.getString(_kStarted) == null) tracker._saveStarted();
+        DateTime.tryParse(prefs.getString(startedKey) ?? '') ?? DateTime.now();
+    final tracker = KhatmTracker._(prefs, suffix, read, completed, started);
+    if (prefs.getString(startedKey) == null) tracker._saveStarted();
     return tracker;
   }
 

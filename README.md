@@ -6,6 +6,8 @@ Flutter ile yazılmış, PDF tabanlı Kur'an-ı Kerim mushaf okuyucusu (Uygurca 
 
 ## Özellikler
 
+- **İki mushaf:** asıl mushaf ve **Medine mushafı** (Kral Fahd Matbaası, Hafs, 604 sayfa).
+  Ayarlardan seçilir; yer imleri, son sayfa ve hatim her mushaf için ayrı tutulur
 - Dikey modda tek sayfa, yatay modda / masaüstünde çift sayfa (ekrana sığacak şekilde)
 - Sure ve cüz listesi (aramalı), sayfaya git, kaydırıcı
 - Yer imleri ve son okunan sayfanın hatırlanması
@@ -26,10 +28,14 @@ Flutter ile yazılmış, PDF tabanlı Kur'an-ı Kerim mushaf okuyucusu (Uygurca 
 
 ## Geliştirme
 
-`assets/quran.pdf` (~200 MB) Git LFS ile saklanır:
+`assets/quran.pdf` (~200 MB) Git LFS ile saklanır. `assets/madina.pdf` (~190 MB) depoda
+tutulmaz; `tool/build_madina_pdf.sh`, [QuranHub/quran-pages-images](https://github.com/QuranHub/quran-pages-images)
+(`kfgqpc/hafs-wasat`, Unlicense) görsellerini yeniden sıkıştırmadan `img2pdf` ile PDF'e çevirir
+(GitHub Pages iş akışı da bunu kendisi çalıştırır):
 
 ```bash
 git lfs install && git lfs pull
+tool/build_madina_pdf.sh
 flutter pub get
 flutter test
 flutter run            # veya: flutter run -d chrome
